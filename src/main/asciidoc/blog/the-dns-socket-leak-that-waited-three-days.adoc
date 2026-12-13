@@ -1,0 +1,126 @@
+= The DNS socket leak that waited three days
+:revdate: 2027-01-19
+:description: Two resolvers in a Quarkus service opened a Vert.x DnsClient per lookup and never closed it.  Frequent deploys hid the leak for weeks.  Then deploys stopped, a pod lived three days, and DNS went down.
+:page-tags: quarkus, vert.x, java, operations
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  Written from the worklog finding of 2026-11-23.  The pull request links point at dissipate-server, so they only work once that repository is public.  Check that you are happy naming the outage this plainly.
+====
+
+[.lead]
+A resource that leaks slowly is invisible until it runs out.  This is the story of a leak in link:https://grilledcheese.app/[Grilled Cheese] that ran for weeks without anyone noticing, and of the one alert that would have caught it on the first day.
+
+Grilled Cheese runs on link:https://quarkus.io/[Quarkus].  The server is one codebase deployed as two kinds of pod.  The api pods answer clients.  The worker pod does the background work: it reads the Bluesky firehose, mirrors the PLC directory, and fetches from other servers.
+
+== What happened
+
+On November 18, 2026 I moved production from rented servers in Tampa to machines in my office in Vermont.  The first step of the move turned production deploys off.  The last step, turning them back on, never ran.  That is a story for another post.  What matters here is that for the first time, production pods ran for days without being replaced.
+
+On November 22, at about 11:00 UTC, every DNS lookup the worker made started failing with `UnknownHostException`.  The firehose stopped.  The PLC mirror stopped.  Every fetch from another server stopped.
+
+Nothing alerted.  I noticed about seven hours later, because the firehose and the PLC mirror were both down.
+
+CoreDNS was healthy and so was the network, which pointed inside the pod.  The socket count gave it away.  The worker held 28,232 open UDP sockets.
+
+== The number
+
+28,232 is exactly the size of the default ephemeral port range on Linux, 32768 to 60999.  Each leaked socket held a bound UDP port.  So the most likely limit the worker hit is that it ran out of local ports to send new DNS queries from.  That is my reading of the number.  I did not confirm it on the node.
+
+== The evidence
+
+The metric that showed the leak was already being collected.  cAdvisor exports `container_sockets` for every container, and Prometheus had been scraping it the whole time.  Nobody was looking at it and no rule watched it.
+
+image::blog/the-dns-socket-leak-that-waited-three-days/dns-sockets-per-pod.svg["Line chart of open sockets per production pod from November 12 to November 23, 2026.  Worker lines climb steeply to 33,254 on November 14 and 30,435 on November 22.  App pod lines climb more slowly.  Every line drops to zero at a restart.  After the fix on November 23 all lines stay under 100."]
+
+Every pod's count rises in a straight line from the moment it starts until the pod is replaced.  Before the move, deploys replaced the pods several times a day, so the lines are short.  After the move nothing replaced them.  The worker's line ran from 193 to 30,435 over 83 hours, which is about 352 sockets an hour.  The kink near 28,000 is where DNS stopped working.  The total goes past 28,232 because the metric counts every socket, TCP included.
+
+The leak was not new.  On the old cluster a worker had reached 33,254 open sockets on November 14.  It had probably been leaking since the code was written.  Deploys kept resetting it.
+
+The failures in the logs line up with the socket count.
+
+image::blog/the-dns-socket-leak-that-waited-three-days/dns-failures-hourly.svg["Column chart of DNS failure log lines per hour from November 19 to November 23.  Near zero until November 22 at 11:00, then about 1,860 an hour for seven hours, dropping after the restart at 18:15, and near zero again after."]
+
+There were zero to two DNS failures an hour until 10:00 on November 22.  Then 913 in the 11:00 hour, and about 1,860 an hour until I restarted the pods.
+
+== The cause
+
+Two classes built a new Vert.x `DnsClient` for every lookup and never closed it.  One did the TXT lookups behind custom handles.  The other checked the addresses of domains that people put in their profiles.
+
+[source,java]
+----
+Uni<List<String>> rawTxt(String name) {
+  DnsClient dns = server == null
+      ? vertx.createDnsClient()
+      : vertx.createDnsClient(DNS_PORT, server);
+  return dns.resolveTXT(name);
+}
+----
+
+This reads fine.  It is easy to assume a `DnsClient` is a light handle on something shared.  It is not.  In Vert.x 4.5 each `DnsClient` binds its own datagram channel, and that channel stays open until you call `close()`.  So every lookup left one bound UDP socket behind for the life of the process.
+
+== The fix
+
+The fix is one call on each lookup.
+
+[source,java]
+----
+return dns.resolveTXT(name).onTermination().call(dns::close);
+----
+
+`onTermination` fires on an answer, on a failure and on a cancellation, so all three paths release the socket.
+
+The same pull request checked every other place in the codebase that creates a client per call: `createDnsClient`, `createDatagramSocket`, `createHttpClient`, `WebClient.create` and `java.net.http.HttpClient`.  The rest were scoped correctly.
+
+It also added a test, and I think the test is the most useful part.  It runs 400 real lookups against a DNS stub on the loopback address.  Some are answered, some fail and some are cancelled.  Then it asserts that the JVM's count of open file descriptors is within 20 of where it started.
+
+[source,java]
+----
+long before = LocalDnsStub.openDescriptors();
+for (int i = 0; i < 100; i++) {
+  assertEquals(NO_RECORD, lookup(platform, "ok.example").status());
+  assertEquals(NO_RECORD, pinned.lookupLexicon("ok.example").await().indefinitely().status());
+  assertEquals(LOOKUP_FAILED, lookup(pinned, "nx.example").status());
+}
+for (int i = 0; i < 100; i++) {
+  pinned.lookupAtproto("silent.example").subscribe().with(r -> { }, f -> { }).cancel();
+}
+long now = LocalDnsStub.settledDescriptors(before, 20);
+assertTrue(now - before <= 20,
+    "open descriptors grew from " + before + " to " + now + " across the lookups");
+----
+
+Before the fix the count grew from 669 to 1,069.
+
+The cleanest proof is the same pods on the same evening, before and after.
+
+image::blog/the-dns-socket-leak-that-waited-three-days/dns-sockets-restart-vs-fix.svg["Line chart from November 22 at 18:00 to November 23 at 05:00.  After the restart at 18:15 on the leaking build, three pod lines climb from about 100 to about 2,550 by midnight.  After the fixed build is set at 00:05, every pod line stays flat between 30 and 97."]
+
+After the restart on the leaking build, each new pod gained about 2,450 sockets in six hours.  On the fixed build every pod stayed between 30 and 97.
+
+== What would have caught it on day one
+
+The fix was easy.  Seeing the problem was the hard part.  These are the checks I wish had been in place from the start.
+
+*An alert on growth, not on level.*  A healthy pod's socket count is flat.  This one grew by 185 to 525 an hour, every hour, for weeks.
+
+[source,text]
+----
+deriv(container_sockets{namespace="dissipate-production",container="dissipate"}[1h]) > 50
+----
+
+Held for two hours, per pod, that rule would have fired within hours of the code reaching production.  It works even on pods that are replaced every few hours.  A level alert, say sockets above 5,000, also works.  But its threshold is a guess, and it stays silent on pods that never live long enough to cross it.
+
+*An alert on the symptom.*  A log rule on `UnknownHostException` above a few a minute would have fired at 11:00.  I found out at 18:07.
+
+*A leak test as a standard test shape.*  Do the operation a few hundred times and assert the descriptor count stays flat.  It is cheap, and it catches this whole class of bug.  Any code that opens a socket, a channel, a file or a client per call should have one.
+
+*A pod that lives.*  Every pod here was a canary, but none lived long enough to show anything.  One pod that is never restarted, or a 24 hour run in staging, turns a three day leak into a slope you can see.
+
+*The limit next to the usage.*  Ephemeral ports, file descriptors and conntrack entries all have limits you can hit.  Each one belongs on a dashboard beside its limit.
+
+There is now a dashboard for sockets per pod and their growth per hour.  A dashboard is something you look at after you know.  The alert on growth is the part that matters.
+
+== Links
+
+* link:https://github.com/VillageCompute/dissipate-server/pull/2516[#2516], the fix and its test
