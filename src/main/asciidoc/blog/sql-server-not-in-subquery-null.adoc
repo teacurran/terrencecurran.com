@@ -31,14 +31,25 @@ If you wanted to select all employees who have never been paid, you would normal
 
 [source,sql]
 ----
- 
+SELECT *
+FROM Employees
+WHERE username NOT IN (
+	SELECT username
+	FROM Payroll
+)
 ----
 
 What trips up this query is if there is a NULL username in Payroll, it will never return any results. In order to make it work, you have to select all the NON NULL usernames from Payroll.
 
 [source,sql]
 ----
- 
+SELECT *
+FROM Employees
+WHERE username NOT IN (
+	SELECT username
+	FROM Payroll
+	WHERE username IS NOT NULL
+)
 ----
 
 This behavior seems to be consistent in MySQL 5 and SQL Server 2005, I haven't tested in Oracle.

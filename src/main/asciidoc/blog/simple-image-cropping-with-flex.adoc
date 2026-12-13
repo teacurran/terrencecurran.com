@@ -5,12 +5,9 @@
 
 Here is a simple, pure as3, image cropper I wrote for Flex. I'll try do a post later in the week describing how to use it in Flash cs3 and cs4.
 
-{empty}[kml_flashembed publishmethod=”static” fversion=”9.0.0″ useexpressinstall=”true” replaceId=”flex_image_crop” movie=”/apps/flex_image_crop/bin-debug/main.swf” width=”640″ height=”458″ targetclass=”flashmovie”]
-
 .screenshot for people without flash
 image::/apps/flex_image_crop/flex_image_crop_20100106.jpg[screenshot for people without flash]
 
-{empty}[/kml_flashembed]
 
 *Features:*
 

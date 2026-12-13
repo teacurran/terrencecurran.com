@@ -12,13 +12,26 @@ Here Goes:
 ----
 import javax.servlet.ServletContext;
 import javax.servlet.ServletContextEvent;
- 
+ 
 /**
 * User: Tea Curran
 * Date: Jan 26, 2007
 * Time: 1:37:53 AM
 * Desc:
-*/"application"
+*/
+public class RSSDownloadThread extends Thread {
+private static Log log = LogFactory.getLog(RSSDownloadThread.class);
+public static final String  CONFIG_PROP_FILE    = "application";
+public static final int     SLEEP_MILLISECONDS  = 86400000;
+ 
+boolean m_exit = false;
+private static RSSDownloadThread m_instance = null;
+int sleepTime = SLEEP_MILLISECONDS;
+ 
+Defines defines;
+ 
+private RSSDownloadThread() {
+}
 ----
 
 Word. works well and was super painless. I just had to adjust a little CSS to make the code not word wrap and we are in business. I may make the whole site wider so I can post cleaner code and bigger images.

@@ -8,9 +8,10 @@ One of my annoyances with patching Linux, and Bind in particular is that every t
 
 Updating a FC6 system is where the fun came in — I immediately started getting this error on startup:
 
-[source,php]
+[source,text]
 ----
- 
+zone wirelust.com/IN: loading master file /var/named/zones/wirelust.com.dns: file not found
+_default/wirelust.com/in: file not found
 ----
 
 It took a few hours of googling to find a solution, but it turns out that somewhere between the previous version and this new one (31:9.3.4-8.P1.fc6) it defaults to a chroot configuration..

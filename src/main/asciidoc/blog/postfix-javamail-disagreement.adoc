@@ -8,9 +8,16 @@ Anyway. I updated everything and it all seemed to run swimmingly. I didn't even 
 
 The issue that got me pulling my hair out last night was that my tomcat log kept showing odd smtp related error messages in the stack trace:
 
-[source,php]
+[source,text]
 ----
- 
+javax.mail.SendFailedException: Sending failed;
+  nested exception is:
+        class javax.mail.MessagingException: 501 5.5.4 Bad RET parameter syntax
+        at javax.mail.Transport.send0(Transport.java:218)
+        at javax.mail.Transport.send(Transport.java:80)
+        at com.approachingpi.store.order.Notification.sendMail(Notification.java:116)
+        at com.approachingpi.store.order.Notification.run(Notification.java:56)
+        at java.lang.Thread.run(Thread.java:595)
 ----
 
 After a lot of digging, it seems that javamail sends the RET parameter as described in http://www.ietf.org/rfc/rfc1891.txt[RFC-1891], even if it is not set up in the config file. Since this is an optional parameter, you would think that leaving it out of your properties file would make javamail not send it to the mail server. It seems it sends “RET=” rather than leaving it out.
@@ -25,9 +32,20 @@ mail.smtp.dsn.notify=NEVER
 
 I found I also had to set the mail.smtp.dns.notify value too, because if I don't I get this error:
 
-[source,php]
+[source,text]
 ----
- 
+javax.mail.SendFailedException: Sending failed;
+  nested exception is:
+        class javax.mail.SendFailedException: Invalid Addresses;
+  nested exception is:
+        class javax.mail.SendFailedException: 501 5.5.4 Error: Bad NOTIFY parameter syntax;
+  nested exception is:
+        class javax.mail.SendFailedException: 501 5.5.4 Error: Bad NOTIFY parameter syntax
+        at javax.mail.Transport.send0(Transport.java:218)
+        at javax.mail.Transport.send(Transport.java:80)
+        at com.approachingpi.store.order.Notification.sendMail(Notification.java:116)
+        at com.approachingpi.store.order.Notification.run(Notification.java:56)
+        at java.lang.Thread.run(Thread.java:595)
 ----
 
 It looks like javamail sends that along as blank as well. weird.

@@ -9,14 +9,18 @@ In a terminal window, run the following commands:
 
 [source,bash]
 ----
- 
+svn co https://vim.svn.sourceforge.net/svnroot/vim/vim7
+cd vim7
+./configure
+sudo make install
 ----
 
 You will have to enter your password for the sudo command. This will install a vim GUI in your Applications folder. In order to upgrade the vim in your terminal window, you have to run these commands:
 
 [source,bash]
 ----
- 
+sudo mv /usr/bin/vim /usr/bin/vim_original
+sudo ln -s /usr/bin/vim /Applications/Vim.app/Contents/MacOS/Vim
 ----
 
 Vim on the command line should now be updated to the latest version.

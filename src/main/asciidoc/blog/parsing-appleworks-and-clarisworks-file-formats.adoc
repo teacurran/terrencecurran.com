@@ -6,11 +6,7 @@
 
 Over the past few years, when I have downtime, I sometimes like to reverse engineer abandoned file formats. It is kind of like working on a crossword puzzle with the bonus that any progress you make helps people out there who are trying to archive, index, or convert their old files.
 
-....
-<a href="/wp-content/uploads/2013/01/hexfiend.png" class="fluidbox left small">
-    <img src="/wp-content/uploads/2013/01/hexfiend-286x300.png" alt="output of hex fiend comparing two files"/>
-</a>
-....
+image::/wp-content/uploads/2013/01/hexfiend-286x300.png[Hex Fiend comparing two files,link=/wp-content/uploads/2013/01/hexfiend.png]
 
 I've spent a lot of time trying to figure out file format for Appleworks and Clarisworks. My latest efforts have been to take a file, make a small change, then use http://ridiculousfish.com/hexfiend/[Hex Fiend] to compare what has changed in the binary format.
 

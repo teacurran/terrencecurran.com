@@ -4,9 +4,30 @@
 
 Here is some handy code for if you have a bunch of .swf files and you need to get some XML to load them into flash. It should also totally be easy to change the script to list any file type you need enumerated.
 
-[source,asp]
+[source,csharp]
 ----
-"text/xml""System.Xml""System.IO""C#" runat="server""scenes""""*.swf""movie""name"
+<%@ Page ContentType="text/xml" %>
+<%@ Import Namespace="System.Xml" %>
+<%@ Import Namespace="System.IO" %>
+<script language="C#" runat="server">
+	void Page_Load(object sender, System.EventArgs e) {
+		XmlWriter writer = XmlWriter.Create(Response.OutputStream);
+		
+		writer.WriteStartElement("scenes");
+		DirectoryInfo di = new DirectoryInfo(Server.MapPath(""));
+		FileInfo[] files = di.GetFiles("*.swf");
+		foreach(FileInfo fi in files) {
+			
+			writer.WriteStartElement("movie");
+			writer.WriteAttributeString("name", fi.Name);
+			writer.WriteEndElement();
+ 
+		}
+		writer.WriteEndElement();
+ 
+		writer.Close();
+	}
+</script>
 ----
 
 This will output something like:

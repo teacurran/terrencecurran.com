@@ -9,13 +9,13 @@ Assuming this is your tomcat config file: +
 
 [source,xml]
 ----
-<Host appBase="/home/wirelust/terrencecurran.com" autoDeploy="false"
+<Host appBase="/home/wirelust/wirelust.com" autoDeploy="false"
      debug="0" deployXML="true" liveDeploy="true"
      name="domainname.com"
      unpackWARs="true">
  
-    <Alias>www.terrencecurran.com</Alias>
- 
+    <Alias>www.wirelust.com</Alias>
+ 
      <Context cachingAllowed="true" cookies="true" crossContext="true" debug="0"
              displayName="wirelust" docBase="." path="" privileged="false"
              reloadable="true" swallowOutput="false" useNaming="true">
@@ -23,7 +23,7 @@ Assuming this is your tomcat config file: +
                      username="username"
                      password="password"
                      driverClassName="net.sourceforge.jtds.jdbc.Driver"
-                     url="jdbc:jtds:sqlserver://sql.terrencecurran.com/database"
+                     url="jdbc:jtds:sqlserver://sql.wirelust.com/database"
                      removeAbandoned="true"
                      removeAbandonedTimeout="30"
                      logAbandoned="true"
@@ -37,12 +37,12 @@ Becomes the embedded tomcat config file: +
 
 [source,xml]
 ----
-<Host appBase="/home/wirelust/deploy/terrencecurran.com.war" autoDeploy="false"
+<Host appBase="/home/wirelust/deploy/wirelust.com.war" autoDeploy="false"
      debug="0" deployXML="true" liveDeploy="true"
      name="domainname.com"
      unpackWARs="true">
  
-    <Alias>www.terrencecurran.com</Alias>
+    <Alias>www.wirelust.com</Alias>
 </Host>
 ----
 
@@ -57,7 +57,7 @@ Notice that the appBase is now in a folder called “deploy”. You have to add 
     <property name="applicationURIs">
         <list elementClass="java.net.URI">
             <value>${jboss.server.home.url}deploy</value>
- 
+ 
             <value>file:/home/wirelust/deploy</value>
         </list>
     </property>
@@ -73,17 +73,19 @@ Then in that new deploy directory, create a datasource file, in this case called
 [source,xml]
 ----
 <?xml version="1.0" encoding="UTF-8"?>
- 
-
+ 
+<!DOCTYPE datasources
+    PUBLIC "-//JBoss//DTD JBOSS JCA Config 1.5//EN"
+    "http://www.jboss.org/j2ee/dtd/jboss-ds_1_5.dtd">
 <datasources>
     <local-tx-datasource>
         <jndi-name>wirelustDatasource</jndi-name>
-        <connection-url>jdbc:jtds:sqlserver://sql.terrencecurran.com/wirelust</connection-url>
+        <connection-url>jdbc:jtds:sqlserver://sql.wirelust.com/wirelust</connection-url>
         <use-java-context>false</use-java-context>
         <driver-class>net.sourceforge.jtds.jdbc.Driver</driver-class>
         <user-name>username</user-name>
         <password>password</password>
- 
+ 
         <Pool.LogAbandoned>false</Pool.LogAbandoned>
         <Pool.RemoveAbandoned>false</Pool.RemoveAbandoned>
         <Pool.RemoveAbandonedTimeout>50000</Pool.RemoveAbandonedTimeout>
@@ -95,11 +97,13 @@ In order to bind to the correct virtual host, you have to create a new file in y
 
 [source,xml]
 ----
-
- 
+<!DOCTYPE jboss-web PUBLIC
+    "-//JBoss//DTD Web Application 4.2//EN"
+    "http://www.jboss.org/j2ee/dtd/jboss-web_4_2.dtd">
+ 
 <jboss-web>  
     <context-root>/</context-root>  
-    <virtual-host>terrencecurran.com</virtual-host>
+    <virtual-host>wirelust.com</virtual-host>
 </jboss-web>
 ----
 
@@ -108,17 +112,51 @@ If you have code like this in your tomcat application it will fail because your 
 
 [source,java]
 ----
-"java:comp/env");
-DataSource ds = (DataSource)envCtx.lookup("wirelustDatasource"
+Context ctx = new InitialContext();
+Context envCtx = (Context) ctx.lookup("java:comp/env");
+DataSource ds = (DataSource)envCtx.lookup("wirelustDatasource");
+con = ds.getConnection();
 ----
 
 This of course can be fixed with some further configuration and resource-ref settings but I couldn't get that to work so I just changed the code to work either way:
 
 [source,java]
 ----
-// look for the datasource in the tomcat location
-"java:comp/env");
-        ds = (DataSource)envCtx.lookup("wirelustDatasource"// look for it in the jboss location
+Context ctx = null;
+Context envCtx = null;
+DataSource ds = null;
+Connection con = null;
+ 
+try {
+	ctx = new InitialContext();
+} catch (NamingException e) {
+	e.printStackTrace();
+}
+ 
+if (ctx != null) {
+	try {
+		// look for the datasource in the tomcat location
+		envCtx = (Context) ctx.lookup("java:comp/env");
+		ds = (DataSource)envCtx.lookup("wirelustDatasource");
+	} catch (javax.naming.NameNotFoundException nnfe) {
+		try {
+			// look for it in the jboss location
+			ds = (DataSource)ctx.lookup(wirelustDatasource);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	} catch (Exception e) {
+		e.printStackTrace();
+	}
+}
+ 
+ 
 // open the connection
- 
+if (ds != null) {
+	try {
+		con = ds.getConnection();
+	} catch (Exception e) {
+		e.printStackTrace();
+	}
+}
 ----

@@ -45,5 +45,5 @@ One thing to keep in mind, is that your application now has to be linked to OSX 
 
 [source,bash]
 ----
- 
+-framework Carbon -framework CoreFoundation -framework QuickTime -framework QuartzCore
 ----
