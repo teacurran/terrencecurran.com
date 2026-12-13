@@ -1,0 +1,17 @@
+= Taunton Swank
+:description: A more recent typeface design with a refined, contemporary aesthetic.
+:page-year: 2020
+:page-order: 17
+:page-preview: /images/typography/taunton-swank.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/taunton-swank.woff2" data-name="Taunton Swank"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

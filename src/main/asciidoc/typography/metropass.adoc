@@ -1,0 +1,17 @@
+= Metropass
+:description: Made from a hotel room in New York City on a laptop. The first typeface ever made completely on a Windows computer.
+:page-year: 1999
+:page-order: 8
+:page-preview: /images/typography/metropass.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/metropass.woff2" data-name="Metropass"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

@@ -1,0 +1,17 @@
+= Giggapop
+:description: Uppercase is solid, lowercase is outline. An experiment in kerning and fitting letters together.
+:page-year: 1998
+:page-order: 7
+:page-preview: /images/typography/giggapop.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/giggapop.woff2" data-name="Giggapop"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

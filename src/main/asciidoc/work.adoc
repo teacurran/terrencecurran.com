@@ -1,0 +1,32 @@
+= Work
+:description: What Terrence Curran is building now: Grilled Cheese, a federated social network on Quarkus and Flutter, plus typefaces and open source.
+
+[.lead]
+What I am building now, and a few older things that are still useful to someone.
+
+== Grilled Cheese
+
+link:https://grilledcheese.com/[Grilled Cheese] is a federated social network.  It speaks both of the open social protocols at once: ATProto, which Bluesky runs on, and ActivityPub, which Mastodon and the rest of the fediverse run on.  You post once and both networks get it.  You follow someone and it does not matter which network they live on.
+
+I started the server in 2022 and built most of it in 2026.  It went live on the web in July 2026 and in the App Store and Google Play in October 2026.
+
+* The server is Java on link:https://quarkus.io/[Quarkus], with PostgreSQL behind it.
+* The apps talk to it over gRPC, from one protobuf contract shared by the server and the client.
+* The client is one Flutter app for iOS and Android.  There is a web app too.
+* It runs on a small Kubernetes cluster that I own and operate.
+
+Use it at link:https://grilledcheese.app/[grilledcheese.app], or read the link:https://docs.grilledcheese.app/[docs].  I will be writing about how it works on the link:/blog/[blog].
+
+== Typography
+
+I have drawn typefaces since 1997.  There are link:/typography/[eighteen of them here], each with a tester you can type in.  Most are free under the SIL Open Font License, and the sources are on link:https://github.com/teacurran/typography[GitHub].
+
+== Open source
+
+link:https://github.com/teacurran/appleworks-parser[appleworks-parser]::
+Reads AppleWorks and ClarisWorks documents, for getting old files out of a dead format.  I wrote about it in link:/blog/parsing-appleworks-and-clarisworks-file-formats[Parsing Appleworks and Clarisworks file formats].
+
+link:https://github.com/teacurran/JpegDeux[JpegDeux]::
+A fork of the JPEGDeux image viewer, kept working on newer versions of macOS.
+
+There is more on link:https://github.com/teacurran[GitHub].

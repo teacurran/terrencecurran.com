@@ -1,0 +1,6 @@
+= Page not found
+:description: That page is not here.
+
+That page is not here.  It may have moved.
+
+Try the link:/blog/[blog], or go back to the link:/[front page].

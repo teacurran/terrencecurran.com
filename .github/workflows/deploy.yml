@@ -1,0 +1,134 @@
+name: Deploy
+
+# Renders the site and copies it to the static web server, the same way
+# grilled-cheese-docs is published: rsync over SSH to the Apache host, reached
+# through WireGuard.
+#
+# Needs, in the repository's secrets:
+#   WIREGUARD_ADDRESS, WIREGUARD_PRIVATE_KEY, WIREGUARD_PEER_PUBLIC_KEY,
+#   WIREGUARD_ENDPOINT, WIREGUARD_ALLOWED_IPS   (already used by the old deploy)
+#   DEPLOY_SSH_PRIVATE_KEY                      (new: the deploy user's key)
+#   CLOUDFLARE_PURGE_TOKEN, CLOUDFLARE_ZONE_ID  (optional: purge after publish)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APACHE_HOST: 10.50.0.30
+  SITE: terrencecurran.com
+
+jobs:
+  deploy:
+    name: Render and publish
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build
+        run: make build
+
+      - name: Refuse to publish an empty site
+        run: |
+          for file in index.html about.html work.html 404.html blog/index.html \
+                      typography/index.html feed.xml sitemap.xml css/site.css; do
+            test -s "target/site/$file" || {
+              echo "::error::target/site/$file is missing or empty, not publishing"
+              exit 1; }
+          done
+
+      - name: Set up WireGuard
+        run: |
+          sudo apt-get update && sudo apt-get install -y wireguard-tools
+
+          WG_ADDRESS=$(echo -n "${{ secrets.WIREGUARD_ADDRESS }}" | tr -d '[:space:]')
+          WG_PRIVATE_KEY=$(echo -n "${{ secrets.WIREGUARD_PRIVATE_KEY }}" | tr -d '[:space:]')
+          WG_PEER_PUBLIC_KEY=$(echo -n "${{ secrets.WIREGUARD_PEER_PUBLIC_KEY }}" | tr -d '[:space:]')
+          WG_ENDPOINT=$(echo -n "${{ secrets.WIREGUARD_ENDPOINT }}" | tr -d '[:space:]')
+          WG_ALLOWED_IPS=$(echo -n "${{ secrets.WIREGUARD_ALLOWED_IPS }}" | tr -d '[:space:]')
+
+          sudo mkdir -p /etc/wireguard
+          sudo tee /etc/wireguard/wg0.conf > /dev/null <<EOF
+          [Interface]
+          Address = ${WG_ADDRESS}
+          PrivateKey = ${WG_PRIVATE_KEY}
+
+          [Peer]
+          PublicKey = ${WG_PEER_PUBLIC_KEY}
+          Endpoint = ${WG_ENDPOINT}
+          AllowedIPs = ${WG_ALLOWED_IPS}
+          PersistentKeepalive = 25
+          EOF
+
+          sudo chmod 600 /etc/wireguard/wg0.conf
+          sudo wg-quick up wg0
+          ping -c 3 "${APACHE_HOST}"
+
+      - name: Set up SSH
+        run: |
+          umask 077
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}" > "$RUNNER_TEMP/deploy_key"
+          chmod 600 "$RUNNER_TEMP/deploy_key"
+          grep -q 'PRIVATE KEY' "$RUNNER_TEMP/deploy_key" || {
+            echo "::error::DEPLOY_SSH_PRIVATE_KEY is unset or is not a private key."
+            exit 1; }
+
+      - name: Publish
+        run: |
+          SSH="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes"
+          SSH="$SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          rsync -avz --delete -e "$SSH" \
+            target/site/ \
+            "deploy@${APACHE_HOST}:/var/www/sites/${SITE}/"
+
+      - name: Smoke test the published site
+        run: |
+          fail=0
+          for path in / /about /work /blog/ /typography/ /feed.xml \
+                      /blog/normalizing-faces-with-opencv \
+                      /2013/01/08/normalizing-faces-with-opencv/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+                     -H "Host: ${SITE}" "http://${APACHE_HOST}${path}")
+            echo "$path -> $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          exit $fail
+
+      - name: Purge the edge cache
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ZONE" ]; then
+            echo "No Cloudflare purge token configured; skipping."
+            exit 0
+          fi
+          resp=$(curl -sS -X POST \
+            "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/purge_cache" \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "{\"hosts\":[\"${SITE}\",\"www.${SITE}\"]}")
+          echo "$resp" | python3 -c "import json,sys; d=json.load(sys.stdin); print('purge success:', d.get('success')); sys.exit(0 if d.get('success') else 1)"
+
+      - name: Take the tunnel down
+        if: always()
+        run: sudo wg-quick down wg0 || true
+
+      - name: Shred the deploy key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key"

@@ -1,0 +1,4 @@
+= Blog
+:description: Posts by Terrence Curran on software architecture, Quarkus and the things he builds.
+
+include::../_generated/all-posts.adoc[]

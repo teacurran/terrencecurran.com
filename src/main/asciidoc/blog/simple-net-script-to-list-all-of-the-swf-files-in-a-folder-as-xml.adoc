@@ -1,0 +1,46 @@
+= Simple .NET script to list all of the .swf files in a folder as XML
+:revdate: 2008-11-13
+:page-aliases: /2008/11/13/simple-net-script-to-list-all-of-the-swf-files-in-a-folder-as-xml/
+
+Here is some handy code for if you have a bunch of .swf files and you need to get some XML to load them into flash. It should also totally be easy to change the script to list any file type you need enumerated.
+
+[source,csharp]
+----
+<%@ Page ContentType="text/xml" %>
+<%@ Import Namespace="System.Xml" %>
+<%@ Import Namespace="System.IO" %>
+<script language="C#" runat="server">
+	void Page_Load(object sender, System.EventArgs e) {
+		XmlWriter writer = XmlWriter.Create(Response.OutputStream);
+		
+		writer.WriteStartElement("scenes");
+		DirectoryInfo di = new DirectoryInfo(Server.MapPath(""));
+		FileInfo[] files = di.GetFiles("*.swf");
+		foreach(FileInfo fi in files) {
+			
+			writer.WriteStartElement("movie");
+			writer.WriteAttributeString("name", fi.Name);
+			writer.WriteEndElement();
+ 
+		}
+		writer.WriteEndElement();
+ 
+		writer.Close();
+	}
+</script>
+----
+
+This will output something like:
+
+[source,xml]
+----
+<?xml version="1.0" encoding="utf-8"?>
+<scenes>
+    <movie name="scene_001.swf"/>
+    <movie name="scene_002.swf"/>
+    <movie name="scene_003.swf"/>
+    <movie name="scene_004.swf"/>
+    <movie name="scene_005.swf"/>
+    <movie name="scene_006.swf"/>
+</scenes>
+----

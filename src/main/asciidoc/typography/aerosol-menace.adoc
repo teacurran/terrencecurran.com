@@ -1,0 +1,17 @@
+= Aerosol Menace
+:description: Designed to look like graffiti, taken out of a sketchbook. A reworking of the original Aerosol Solid and Aerosol Shadow typefaces from grilledcheese.com.
+:page-year: 1997
+:page-order: 4
+:page-preview: /images/typography/aerosol-menace.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/aerosol-menace.woff2" data-name="Aerosol Menace"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

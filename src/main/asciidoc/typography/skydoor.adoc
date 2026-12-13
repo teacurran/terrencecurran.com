@@ -1,0 +1,17 @@
+= SkyDoor
+:description: One of the very first designs and still a favorite. Comes with SkyDoor Conservative, a full set of the typeface contained within the main circle.
+:page-year: 1997
+:page-order: 3
+:page-preview: /images/typography/skydoor.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/skydoor.woff2" data-name="SkyDoor"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

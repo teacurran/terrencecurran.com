@@ -1,0 +1,17 @@
+= GFFFT
+:description: A recent experimental typeface design.
+:page-year: 2020
+:page-order: 18
+:page-preview: /images/typography/gffft.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/gffft.woff2" data-name="GFFFT"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

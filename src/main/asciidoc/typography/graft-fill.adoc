@@ -1,0 +1,17 @@
+= Graft Fill
+:description: The filled variant of the Political Graft typeface. A display face with strong geometric forms.
+:page-year: 2001
+:page-order: 13
+:page-preview: /images/typography/graft-fill.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/graft-fill.woff2" data-name="Graft Fill"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

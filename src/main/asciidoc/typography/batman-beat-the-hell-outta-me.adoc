@@ -1,0 +1,16 @@
+= Batman Beat the Hell Outta Me
+:description: Named after a line in a Wesley Willis song. The idea was to create a style similar to the action words that appear on screen when someone gets punched in the old Batman and Robin TV show.
+:page-year: 1997
+:page-order: 5
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/batman-beat-the-hell-outta-me.otf" data-name="Batman Beat the Hell Outta Me"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  terrencecurran.com.
+
+  The same toolchain as grilled-cheese-docs: AsciiDoc under src/main/asciidoc,
+  rendered by the Asciidoctor Maven plugin.  Every .adoc renders to its own
+  page with the directory tree preserved, so blog/hello.adoc becomes
+  /blog/hello.html, which the web server answers at /blog/hello.
+
+  Files and directories whose name starts with "_" are never rendered on their
+  own.  That is how partials (_attributes.adoc, _generated/) and drafts
+  (blog/_drafts/) stay out of the published site.
+
+  Maven only renders.  The post lists, the feed, the sitemap and the old-URL
+  redirects come from scripts/site.py, which the Makefile runs before and
+  after this build.  Use `make build`, not `./mvnw` on its own.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.terrencecurran</groupId>
+  <artifactId>terrencecurran-com</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>terrencecurran.com</name>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <asciidoctor-maven-plugin.version>3.2.0</asciidoctor-maven-plugin.version>
+    <asciidoctorj.version>3.0.0</asciidoctorj.version>
+
+    <!-- Fail on any Asciidoctor warning.  A broken cross-reference or a
+         missing include is a broken page. -->
+    <asciidoctor.fail-if>WARN</asciidoctor.fail-if>
+  </properties>
+
+  <build>
+    <defaultGoal>process-resources</defaultGoal>
+
+    <plugins>
+      <plugin>
+        <groupId>org.asciidoctor</groupId>
+        <artifactId>asciidoctor-maven-plugin</artifactId>
+        <version>${asciidoctor-maven-plugin.version}</version>
+
+        <dependencies>
+          <dependency>
+            <groupId>org.asciidoctor</groupId>
+            <artifactId>asciidoctorj</artifactId>
+            <version>${asciidoctorj.version}</version>
+          </dependency>
+        </dependencies>
+
+        <configuration>
+          <sourceDirectory>${project.basedir}/src/main/asciidoc</sourceDirectory>
+          <outputDirectory>${project.build.directory}/site</outputDirectory>
+          <preserveDirectories>true</preserveDirectories>
+          <relativeBaseDir>true</relativeBaseDir>
+
+          <!-- Everything that is not AsciiDoc is copied as it is: the
+               stylesheet, fonts, images and the old download archives. -->
+          <resources>
+            <resource>
+              <directory>${project.basedir}/src/main/asciidoc</directory>
+              <excludes>
+                <exclude>**/*.adoc</exclude>
+                <exclude>**/docinfo*.html</exclude>
+                <exclude>**/_*/**</exclude>
+              </excludes>
+            </resource>
+          </resources>
+
+          <attributes>
+            <!-- docinfo.html goes into every page's <head> and
+                 docinfo-footer.html at the end of every <body>, which is
+                 where the site nav and footer come from. -->
+            <docinfo>shared</docinfo>
+            <docinfodir>${project.basedir}/src/main/asciidoc</docinfodir>
+            <linkcss>true</linkcss>
+            <stylesdir>/css</stylesdir>
+            <stylesheet>site.css</stylesheet>
+            <!-- Stops Asciidoctor trying to write stylesheets into /css on
+                 the build machine.  Ours is copied by <resources>. -->
+            <copycss>false</copycss>
+
+            <sectanchors>true</sectanchors>
+            <idprefix/>
+            <idseparator>-</idseparator>
+            <imagesdir>/images</imagesdir>
+
+            <!-- Rouge ships inside AsciidoctorJ, so highlighting needs no
+                 script and no CDN.  Token colours are in css/site.css. -->
+            <source-highlighter>rouge</source-highlighter>
+            <rouge-css>class</rouge-css>
+
+            <last-update-label>false</last-update-label>
+            <nofooter>true</nofooter>
+            <experimental>true</experimental>
+          </attributes>
+        </configuration>
+
+        <executions>
+          <execution>
+            <id>render-html</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>process-asciidoc</goal>
+            </goals>
+            <configuration>
+              <backend>html5</backend>
+              <logHandler>
+                <outputToConsole>true</outputToConsole>
+                <failIf>
+                  <severity>${asciidoctor.fail-if}</severity>
+                </failIf>
+              </logHandler>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
