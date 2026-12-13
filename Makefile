@@ -3,6 +3,7 @@
 #   make build              render the site to target/site
 #   make serve              render, then serve it at http://localhost:8000
 #   make new TITLE="..."    start a draft in src/main/asciidoc/blog/_drafts/
+#   make drafts             preview every post/* branch at once, at http://localhost:8001
 #   make clean
 #
 # The build is three steps.  scripts/site.py writes the post lists, Maven
@@ -26,6 +27,10 @@ serve: build
 new:
 	@test -n "$(TITLE)" || { echo 'usage: make new TITLE="Title of the post"'; exit 2; }
 	python3 scripts/site.py new "$(TITLE)"
+
+.PHONY: drafts
+drafts:
+	scripts/drafts.sh $(DRAFTS_PORT)
 
 .PHONY: clean
 clean:

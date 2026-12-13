@@ -59,6 +59,19 @@ Optional.  Old URLs for this post, separated by commas.  Each one gets a small p
 
 Nothing under `_drafts/` is rendered or listed.  To publish, move the file up into `blog/`, set the date, and merge to `main`.  The file name is the URL: `blog/why-quarkus.adoc` is `/blog/why-quarkus`.
 
+=== One branch per unpublished post
+
+A post that is written but not yet published can also live on its own branch, named `post/<slug>`, with the file already at `blog/<slug>.adoc`.  Publishing it is pushing that branch, opening a pull request, setting `:revdate:` to the day it goes out, and merging.
+
+To read every unpublished post at once:
+
+[source,shell]
+----
+make drafts
+----
+
+That merges every local `post/*` branch into a throwaway checkout in `.drafts-preview/`, builds it, and serves it at http://localhost:8001.  The branches are not changed and nothing is pushed.
+
 Images for posts go in `src/main/asciidoc/images/` and are written `image::blog/why-quarkus/chart.svg[What the chart shows]`.  Code blocks are highlighted at build time, with no script on the page:
 
 [source,asciidoc]
