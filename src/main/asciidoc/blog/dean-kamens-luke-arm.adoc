@@ -1,0 +1,5 @@
+= Dean Kamen&#8217;s Luke Arm
+:revdate: 2008-02-05
+:page-aliases: /2008/02/05/dean-kamens-luke-arm/
+
+image:/wp-content/uploads/2008/02/lukearm.jpg[Dean Kamenâ€™s Luke Arm] If you had any doubt that http://en.wikipedia.org/wiki/Dean_Kamen[Dean Kamen] and his team were the best engineers out there, check out http://spectrum.ieee.org/video?id=221[this video] of the Luke Arm. Their earlier demos were pretty neat, but this one really shows off the devices abilities. Hopefully they leave it with that chrome exterior when they release it on the public.

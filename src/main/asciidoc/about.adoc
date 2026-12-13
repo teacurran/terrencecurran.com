@@ -1,0 +1,28 @@
+= About
+:description: Terrence Curran is a software engineer in northern Vermont who designs and builds systems, mostly on Quarkus.
+
+[.lead]
+I am a software engineer in northern Vermont.  I have been building software for more than 25 years.
+
+I run link:https://villagecompute.com/[Village Compute], a small consulting company in Groton, Vermont.  I take on architecture work and I build systems, most often on link:https://quarkus.io/[Quarkus].
+
+My main project right now is link:/work[Grilled Cheese], a federated social network that speaks both ATProto and ActivityPub.
+
+== Where to find me
+
+* link:https://github.com/teacurran[GitHub]
+* link:https://grilledcheese.app/[Grilled Cheese]
+* link:/feed.xml[The feed for this site]
+
+== Other places I post
+
+* link:https://www.mostlycats.org/[Mostly Cats]
+* link:https://approachingpi.com/[Approaching Pi]
+* link:https://www.instagram.com/teacurran/[Instagram]
+* link:http://www.facebook.com/terrencecurran[Facebook]
+
+== Some very old stuff
+
+* link:http://www.distroy.com[DISTRO.Y]
+* link:http://www.twitter.com/teacurran[Twitter]
+* link:http://notequalto.livejournal.com/[Livejournal]

@@ -1,0 +1,17 @@
+= Ransom Threat
+:description: A display typeface made from cut-out letterforms in the style of a ransom note. Each character has a distinct, irregular feel.
+:page-year: 1999
+:page-order: 6
+:page-preview: /images/typography/ransom-threat.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/ransom-threat.woff2" data-name="Ransom Threat"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

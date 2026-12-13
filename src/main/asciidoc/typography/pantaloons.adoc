@@ -1,0 +1,17 @@
+= Pantaloons
+:description: By far the most popular typeface from grilledcheese.com. Based on former free typeface "Big A", more time was spent on this design than any other. A full 256-character set with careful attention to detail.
+:page-year: 1997
+:page-order: 1
+:page-preview: /images/typography/pantaloons.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/pantaloons.woff2" data-name="Pantaloons"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

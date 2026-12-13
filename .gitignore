@@ -1,18 +1,8 @@
 .DS_Store
-.svn
+.idea/
+*.iml
+target/
+src/main/asciidoc/_generated/
+__pycache__/
 .terraform
 *.tfstate
-/.idea/
-
-# Node
-node_modules/
-dist/
-.astro/
-
-# Environment
-.env
-.env.*
-!.env.example
-
-# Build
-*.tsbuildinfo

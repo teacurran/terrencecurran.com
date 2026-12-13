@@ -1,0 +1,17 @@
+= Absurdly Complex Rad
+:description: Part of the Rad Face family. Only 26 characters because every possible character combination was kerned by hand to make it work just right. The most complex of the Rad Face typefaces.
+:page-year: 1998
+:page-order: 9
+:page-preview: /images/typography/absurdly-complex-rad.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/absurdly-complex-rad.woff2" data-name="Absurdly Complex Rad"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

@@ -1,0 +1,6 @@
+= Typography
+:description: Original typefaces designed by Terrence Curran between 1997 and 2020, most free under the SIL Open Font License.
+
+Original typefaces designed between 1997 and 2020.  Most are available under the link:https://openfontlicense.org/[SIL Open Font License].  Source files and downloads are on link:https://github.com/teacurran/typography[GitHub].
+
+include::../_generated/typefaces.adoc[]

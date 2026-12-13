@@ -1,0 +1,17 @@
+= Hash Smash
+:description: One of the first typefaces completed with a full 256-character set. Complex letters that at larger point sizes look like they were sketched.
+:page-year: 1997
+:page-order: 2
+:page-preview: /images/typography/hash-smash.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/hash-smash.woff2" data-name="Hash Smash"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

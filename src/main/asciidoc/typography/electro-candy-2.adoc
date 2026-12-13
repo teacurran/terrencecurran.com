@@ -1,0 +1,17 @@
+= Electro Candy 2
+:description: A companion to Electro Candy 1 with alternate letterforms in the same electronic aesthetic.
+:page-year: 1999
+:page-order: 12
+:page-preview: /images/typography/electro-candy-2.png
+
+[.lead]
+{description}
+
+++++
+<div class="type-tester" data-font="/fonts/electro-candy-2.woff2" data-name="Electro Candy 2"></div>
+<script src="/js/type-tester.js" defer></script>
+++++
+
+link:https://github.com/teacurran/typography/tree/main/rendered/otf[Download font files,role=button] link:https://github.com/teacurran/typography/tree/main/src/main/sfd[View source on GitHub,role=button]
+
+link:/typography/[All typefaces]

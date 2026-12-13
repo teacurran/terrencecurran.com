@@ -1,0 +1,103 @@
+= terrencecurran.com
+
+The source for https://terrencecurran.com.  It is a static site.  Every page is an AsciiDoc file, rendered by the Asciidoctor Maven plugin, the same toolchain as the Grilled Cheese docs.  There is no database and no server-side code.
+
+== Build it
+
+[source,shell]
+----
+make build     # render to target/site
+make serve     # render, then serve at http://localhost:8000
+make clean
+----
+
+You need a JDK 17 or newer and Python 3.  Maven comes from the wrapper (`./mvnw`).
+
+Use `make build`, not `./mvnw` on its own.  The build is three steps:
+
+. `scripts/site.py pre` reads the header of every post and writes the post lists.
+. Maven renders every `.adoc` file to a page.
+. `scripts/site.py post` finishes the pages and writes the feed, the sitemap and the redirects for old URLs.  It ends by checking that every internal link resolves.
+
+The build fails on any Asciidoctor warning and on any broken internal link.  Fix the cause rather than lowering the bar.
+
+Asset paths are site-absolute (`/css`, `/images`), so look at the site through `make serve`, not by opening files in `target/site`.
+
+== Write a post
+
+[source,shell]
+----
+make new TITLE="Why Quarkus"
+----
+
+That starts `src/main/asciidoc/blog/_drafts/why-quarkus.adoc`:
+
+[source,asciidoc]
+----
+= Why Quarkus
+:revdate: 2027-01-12
+:description: One or two sentences that say what the post is about.
+:page-tags: quarkus, java
+
+Write here.
+----
+
+`:revdate:`::
+The publication date, as `YYYY-MM-DD`.  Posts are listed newest first.
+
+`:description:`::
+Shown in the post lists, in the feed and in link previews on other sites.
+
+`:page-tags:`::
+Optional.  Shown under the title and sent in the feed.
+
+`:page-updated:`::
+Optional.  A later date, when a post has changed enough that feed readers should see it again.
+
+`:page-aliases:`::
+Optional.  Old URLs for this post, separated by commas.  Each one gets a small page that sends the reader to the post.
+
+Nothing under `_drafts/` is rendered or listed.  To publish, move the file up into `blog/`, set the date, and merge to `main`.  The file name is the URL: `blog/why-quarkus.adoc` is `/blog/why-quarkus`.
+
+Images for posts go in `src/main/asciidoc/images/` and are written `image::blog/why-quarkus/chart.svg[What the chart shows]`.  Code blocks are highlighted at build time, with no script on the page:
+
+[source,asciidoc]
+....
+[source,java]
+----
+@ApplicationScoped
+public class Greeter { }
+----
+....
+
+== Layout
+
+----
+src/main/asciidoc/
+  index.adoc, about.adoc, work.adoc, 404.adoc   the top-level pages
+  blog/<slug>.adoc          one file per post
+  blog/_drafts/             drafts, never published
+  blog/index.adoc           the list of every post, generated
+  typography/<slug>.adoc    one page per typeface
+  css/site.css              the only stylesheet
+  js/type-tester.js         the type tester on typeface pages
+  fonts/, images/           typeface files, previews and post images
+  docinfo.html              goes into every page's <head>
+  docinfo-footer.html       the site header and footer
+  _generated/               written by scripts/site.py, not committed
+  apps/, articles/, examples/, img/, photos/, wp-content/
+                            files that old posts link to, kept at their old paths
+scripts/site.py             lists, feed, sitemap, redirects, link check, preview server
+----
+
+Files and directories whose name starts with `_` are never rendered on their own.
+
+== Publishing
+
+A merge to `main` runs `.github/workflows/deploy.yml`.  It builds the site, copies `target/site` to the static web server with rsync, checks a few pages answer, and purges the Cloudflare cache.  Pull requests run the same build without publishing.
+
+The web server answers `/about` with `about.html` (Apache `MultiViews`), which is why links on the site have no `.html`.
+
+== Leftovers
+
+`jekyll/` is what remains of the site before this one, kept for its drafts.  `infrastructure/` is the Terraform for the S3 and CloudFront hosting that the Jekyll site used.  Neither is part of the build.

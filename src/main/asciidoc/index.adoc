@@ -1,0 +1,25 @@
+= Terrence Curran
+:description: Terrence Curran designs and builds software systems, mostly on Quarkus.  Notes on architecture, what went wrong and what the numbers were.
+
+[.lead]
+I design and build software systems.  These days that is mostly Quarkus on the server, Flutter on the client and servers I run myself.
+
+I write here about how the things I build work, what went wrong along the way and what the numbers were.
+
+== Recent posts
+
+include::_generated/recent-posts.adoc[]
+
+link:/blog/[All posts]
+
+== Projects
+
+[.cards]
+* link:https://grilledcheese.com/[*Grilled Cheese*]
+A federated social network.  One account speaks both ATProto and ActivityPub, so Bluesky and Mastodon both see your posts.
+* link:/typography/[*Typography*]
+Eighteen typefaces drawn between 1997 and 2020.  Most are free under the SIL Open Font License.
+* link:https://github.com/teacurran/appleworks-parser[*appleworks-parser*]
+A parser for the old AppleWorks and ClarisWorks file formats.
+
+link:/work[More about the work]
