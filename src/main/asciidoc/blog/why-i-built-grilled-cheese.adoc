@@ -1,0 +1,84 @@
+= Why I built Grilled Cheese
+:revdate: 2027-01-05
+:description: Grilled Cheese is a social network where one account is on both the Bluesky network and the fediverse.  I started it in 2022 and got it wrong for two years.  This is why it exists, what changed, and why the server is now open source.
+:page-tags: grilled-cheese, quarkus, atproto, activitypub
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  This is the one post I cannot write from the record alone.  The dates, the 2022 plan and the numbers come from the git history and the worklog.  The reasons are yours, and I have marked the three places where the post needs them with *[TERRENCE: ...]*.  The section on agents is short on purpose, because it could be its own post.  This post assumes the server repository is public on the day it goes out.
+====
+
+[.lead]
+link:https://grilledcheese.app/[Grilled Cheese] is a social network.  One account on it is a Bluesky network account and a fediverse account at the same time.  Today the server behind it is open source, under the Apache License.  This post is about why I built it and why it took four years.
+
+== What I wanted in 2022
+
+The first commit is from May 14, 2022.  I still have the plan from that spring.  It is a short list:
+
+* a federated service for sharing photos, in the shape of Instagram
+* a search engine that finds the photos already posted across Mastodon servers
+* tools for content moderation
+* private chat
+* a way to verify who someone is, which other apps could trust
+
+The last line of the plan was to put pressure on the large networks to federate.
+
+*[TERRENCE: two or three sentences on why you wanted this in 2022.  What were you using, and what was wrong with it?  This is the heart of the post, and it has to be in your words.]*
+
+Most of that list is in the product today.  It took a long time to get there, and most of that time was not spent building it.
+
+== Two years of getting it wrong
+
+The server started as a Node and TypeScript project.  Within a month I had moved it to link:https://quarkus.io/[Quarkus], with JVM and native builds working on the same day.  That part I got right, and it has been Quarkus ever since.
+
+What I did not have was a settled design.  The rest of 2022 was a tour of the parts of a distributed system.  gRPC.  Firestore.  Terraform.  In one month I added Kafka, then RabbitMQ, then Cassandra.  I tried Temporal and took it out.
+
+I was building for a scale I did not have, and I had no product to put on it.  Nearly all of it was removed later.
+
+Then the project went quiet for most of two years.  I came back to it in August 2024 and the shape that survives started to show: accounts that hold more than one identity, follows, a job system, and one protobuf contract that generates code for both the Java server and the Dart client.  Then it went quiet again.
+
+*[TERRENCE: one or two sentences on why it stalled and why you kept coming back.]*
+
+== What changed in 2026
+
+Two things changed in 2026.
+
+The first was that I decided what it was.  In June I wrote the product down in one line: a social app in the mold of Instagram and Twitter.  I stopped going back and forth on the API, and made gRPC the one API for every client.  In the same sitting I decided that permissions, metrics and rate limits had to exist before any feature did.  They were built first, as a pipeline that every later service passes through.
+
+The second was that I started building with coding agents, several at a time, each in its own checkout of the code.  More than 540 pull requests merged in July 2026.  In one week the server gained ActivityPub, encrypted chat, moderation, an admin console, payments, and a web app.
+
+That speed is only safe because of the first decision.  Every one of those pull requests ran through the same permission checks, the same tests and the same review rules.  I will write more about working this way.  The short form is that the agents made the checks more important, not less.
+
+The server deployed for the first time on July 14.  The site went public on July 27.  The apps were in the App Store and on Google Play by October 2.
+
+== How it is different
+
+Most social apps pick one network.  A Mastodon server speaks ActivityPub.  A Bluesky server speaks the AT Protocol.  If you want to reach people on the other one, you use a bridge, and a bridge makes a copy of you on the far side.
+
+Grilled Cheese does not bridge.  The server speaks both protocols itself:
+
+* For the AT Protocol it is a personal data server, with its own repositories, signed commits and firehose.
+* For ActivityPub it is a server with actors, inboxes, outboxes and WebFinger.
+* It reads both networks and indexes them, so search and feeds cover both.
+
+So an account here is one account.  People on Bluesky follow it there.  People on Mastodon follow it there.  A post goes to both.
+
+All of that is one Quarkus process.  The mobile app is Flutter, the web app is Next.js, and both are clients of the same gRPC contract.
+
+*[TERRENCE: is there one thing about using it, not about building it, that you want a reader to try?  One sentence.]*
+
+== Why the server is open
+
+A federated network asks you to trust the server you are on.  It holds your identity and your posts.  I do not think it is fair to ask for that trust and keep the code closed.
+
+There is a second reason.  I think Quarkus is a better way to build a system like this than the stacks that get most of the attention, and there are few large Quarkus codebases you can read.  This one runs a real product: reactive Hibernate, gRPC, WebSockets, a native image, and two federation protocols.  You can read all of it, the mistakes included.
+
+The whole history is there, back to that first commit in 2022.
+
+== What comes next
+
+Over the next few months I am going to write about how it is built.  How one account lives on two protocols.  Why Quarkus.  Why gRPC is the client API.  What reactive Hibernate was like in production.  Where the native image paid off and where it did not.
+
+I will also write about what went wrong, with the charts.  I kept a log the whole way through, so those posts come with real numbers.
+
+The code is at link:https://github.com/VillageCompute/dissipate-server[VillageCompute/dissipate-server].  The app is at link:https://grilledcheese.app/[grilledcheese.app].
