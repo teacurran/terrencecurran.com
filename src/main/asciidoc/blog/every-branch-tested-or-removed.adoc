@@ -1,0 +1,88 @@
+= Every branch is tested or removed
+:revdate: 2027-03-02
+:description: I set one rule for a large Quarkus codebase and let a relay of coding agents apply it.  Coverage went from 93.70% to 97.49% in two days.  The bugs it found on the way mattered more than the number.
+:page-tags: testing, quarkus, java, agents
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  Written from the worklog finding of 2026-11-23.  It names four fixed bugs, two of them about security (the staff token and the takedown).  All four are fixed and their pull requests become public with the repository, but decide whether you want them named here.  Update the closing numbers if coverage has moved since.
+====
+
+[.lead]
+An untested branch is either a bug nobody has found or code nobody needs.  I made that a rule for link:https://grilledcheese.app/[Grilled Cheese], and the bugs came out as a side effect.
+
+== The rule
+
+On November 21, 2026 the server's combined coverage was 93.70%.  That is lines plus branches, the number SonarQube reports.  Branch coverage alone was 89.66%.
+
+For most projects those are good numbers.  But about one branch in ten had never run in a test, in a server that handles logins, payments and moderation.
+
+So I set one rule: *every branch is tested or removed.*
+
+It has three outcomes, and each one is useful.
+
+* *The branch gets a test.*  Now its behaviour is pinned.
+* *The branch cannot be reached, so it is deleted.*  The proof goes in the pull request, under a heading called "Branches removed".
+* *The branch can be reached, but nobody knows what it should do.*  That is a product question.  It goes on a "Needs a decision" list for me, and nobody guesses.
+
+The third outcome is the one I would not skip.  When a test shows behaviour that might be wrong and might be intended, the cheap move is to write the test to match the code and move on.  That pins the bug in place.
+
+== How the work ran
+
+I build Grilled Cheese with coding agents, and this job suits them.  It is wide, it is tedious, and every step can be checked.
+
+The work ran as a relay.  Each agent took one group of packages and opened one pull request.  The pull requests merged one at a time, and each followed the same steps:
+
+. Rebase onto main.
+. Wait for the full backend build.
+. Set the coverage floor to the measured value, minus 0.20 for noise.
+. Squash and merge.
+
+The floor is a file in the repository.  CI fails any pull request that takes coverage below it.  Every merge moved the floor up, so the next agent could not give ground back.
+
+One issue held the ledger: a table with a row for each pull request, its measured coverage, and what it found.
+
+== The result
+
+image::blog/every-branch-tested-or-removed/coverage-per-pr.svg["Line chart of coverage after each merged pull request from November 21 to November 23, 2026.  Combined coverage rises from 93.70% to 97.49%, line coverage from 95.94% to 98.36%, and branch coverage from 89.66% to 95.89%.  A horizontal line marks the 98% combined target."]
+
+In two days, 31 pull requests merged.
+
+|===
+| | Before | After
+
+| Combined | 93.70% | 97.49%
+| Line | 95.94% | 98.36%
+| Branch | 89.66% | 95.89%
+| Missed lines plus branches | 9,327 | 3,652
+|===
+
+== The bugs
+
+The number is not the point.  These are real defects that were found because a branch had no test, and writing the test showed the branch was wrong.
+
+* *A connection pool could take back a connection that was in use.*  One statement method, out of several, lent a connection without marking it as busy.  The idle sweep could then reclaim it while a caller was still using it.
+* *A failover probe could hang forever.*  After a successful measurement it closed its HTTP client before it aborted a socket that never ends.  `close()` waits for open exchanges, so it never returned, and failover of the firehose connection could stall behind it.
+* *Staff login tokens passed checks meant for registered users.*  A staff token was accepted on calls like changing an email address or creating an identity, where only a real user account belongs.  It is now refused.
+* *A moderation takedown did not take anything down.*  For one kind of remote content, the "delete content" action marked the case resolved and left the content up.
+
+There were smaller ones as well.  Inbound text could be cut in the middle of a multi-byte character.  Three calls answered with an internal error for a staff token that had no session.  One bad entry in an import failed the whole import.
+
+All of these have the same shape.  The path is rare in production: a failure, a cancellation, the wrong kind of token, a moderation action on a remote record.  The common path worked, so nobody looked.
+
+This is why I count branches and not lines.  A line can be covered while the `else` it belongs to has never run.
+
+== What is left
+
+About 570 of the remaining misses are waiting on decisions from me.  Most of them are in code that reads the clock or schedules work directly.  You cannot test those paths without waiting for real time to pass.  They need a clock and a scheduler that a test can control, and that is a design change, not a test.
+
+== What I would do from day one
+
+* *A coverage floor that only goes up,* from the first commit, on branches as well as lines.  It costs little when coverage is already high.  It is expensive to add later: this project needed 31 pull requests to win back what a floor would have held.
+* *"Tested or removed" as a review rule.*  A pull request that adds a branch adds its test, or explains why the branch cannot happen and removes it.
+* *An injectable clock and scheduler.*  The largest block of untested code I have left is there because time was read directly.
+* *Decisions get their own issue.*  A question about what the code should do goes to the owner, with the options written out.  It does not go into a code comment, and it does not get settled by whoever writes the test.
+
+== Links
+
+* link:https://github.com/VillageCompute/dissipate-server/issues/2480[#2480], the ledger, with every pull request and what it found
