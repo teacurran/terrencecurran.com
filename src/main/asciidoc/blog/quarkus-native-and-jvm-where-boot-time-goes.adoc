@@ -1,0 +1,127 @@
+= Quarkus native and JVM: where the boot time goes
+:revdate: 2027-02-02
+:description: I ran the native build of a large Quarkus service beside the JVM build on the same cluster.  The native image boots in 1.3 seconds, but that was not where the time was going.
+:page-tags: quarkus, graalvm, java, kubernetes
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  Written from the worklog finding of 2026-11-23.  The JVM pod was serving production during the load test and the native pod was not, which the post says.  Some JVM numbers were never measured, and the post says that too.  If you have run the native image under real traffic since, add what you saw.
+====
+
+[.lead]
+The usual case for a Quarkus native image is that it starts fast and uses less memory.  Both are true.  I measured them on a real service and found that the fast start was hidden behind something that had nothing to do with the runtime.
+
+link:https://grilledcheese.app/[Grilled Cheese] is a large Quarkus application.  It serves gRPC, REST, WebSockets, the AT Protocol and ActivityPub from one process.  Production runs the JVM build.  It ran the native build for its first weeks, and I moved off it in August 2026 because the native build was too slow and too fragile to run on every commit.  I still build it, and I wanted numbers on what I had given up.
+
+== What I ran
+
+On November 23, 2026 I ran the native build as one extra pod beside the two JVM api pods, on the same node, against production data.
+
+* *Native:* Oracle GraalVM 25 with G1, a 512Mi request, a 1.5Gi limit and `-XX:MaxRAMPercentage=50`.
+* *JVM:* Temurin 25, with a heap ceiling of 1.2 GiB.
+
+The native pod was kept out of the production Service, so it got no real traffic.  The load came from k6 on a second node: anonymous reads of the public feed, profiles, posts, threads and trends, 1,200 calls each at 5 requests a second, with no errors.  The JVM pod was also serving production at the time, and I did not subtract that.
+
+== Results
+
+[cols="2,2,2",options="header"]
+|===
+| Measure | Native | JVM
+
+| Quarkus "started in", median | 11.38 s | 17.6 s
+| Pod created to Ready | 16 s | 21 to 23 s
+| Image, compressed | 334 MB | 412 MB
+| Changed per build | about 212 MB | about 44 MB
+| Pull of a new build, base layers cached | 5.4 to 5.5 s | 0.3 to 1.8 s
+| Working set, idle | 464 to 491 MiB | 1.1 to 1.2 GiB, serving production
+| Working set under the test load | 495 MiB at most | 1.18 GiB
+| Latency p50 / p90 / p99 | 9.4 / 19.0 / 33.5 ms | 11.2 / 24.9 / 41.1 ms
+|===
+
+Two things stand out.
+
+The memory result is as promised.  The native pod does the same work in well under half the memory.
+
+The boot result is not.  11.38 seconds is not what anyone means by a fast native start.
+
+== Ten seconds waiting for a server that does not exist
+
+Both builds logged this at startup:
+
+[source,text]
+----
+Connecting to OpenId Connect Provider for up to 15 times every 2 seconds
+----
+
+and then, ten seconds later:
+
+[source,text]
+----
+OIDC server is not available after a 10 seconds timeout
+----
+
+The provider was a Keycloak address on `localhost`, left over from development.  Production does not run it.  Every pod, on every boot, on both builds, waited ten seconds for it and then carried on.
+
+One setting on the test pod removed the wait:
+
+[source,text]
+----
+QUARKUS_OIDC_CONNECTION_DELAY=0S
+----
+
+With that, the native boot went from 11.4 seconds to *1.3 seconds*, and the pod was Ready in 6 seconds, of which 5 are the readiness probe's own delay.  I did not measure the JVM without the wait.  By its log timestamps it would start in about 7 seconds.
+
+So the native image does boot in 1.3 seconds.  Ten seconds of waiting sat on top of that number and hid it.
+
+== The pull takes most of it back
+
+Boot time is not the number that matters in a deploy.  The number that matters is how long from the deploy starting to the new pod being Ready, and that includes pulling the image.
+
+The JVM image is layered.  The libraries change rarely, so a new build changes about 44 MB and pulls in under two seconds.  The native image is one 207 MB binary.  Every build changes all of it, and it takes about 5.5 seconds to pull.
+
+|===
+| Deploy start to Ready | Native | JVM
+
+| With the 10 second wait | about 21 s | 21 to 23 s
+| Without it | about 11.5 s | 12 to 14 s
+|===
+
+On this cluster the native image's fast start buys about a second or two per deploy.
+
+== Bugs only the native image has
+
+The native build also failed in ways that no JVM test can see.
+
+*The first image would not start.*  It stopped with `SRCFG02007: No Converter registered for class java.time.Instant`.  On the JVM, SmallRye Config finds `Instant.parse` by reflection.  The native image has no registration for that method.  The fix is an explicit converter, loaded through `META-INF/services`, which needs no reflection:
+
+[source,java]
+----
+public class InstantConfigConverter implements Converter<Instant> {
+
+  @Override
+  public Instant convert(String value) {
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? null : Instant.parse(trimmed);
+  }
+}
+----
+
+*Quote cards lost their images, with no error.*  Two classes read JSON columns through a private `ObjectMapper` of their own.  Quarkus registers the classes its own mapper uses.  It knows nothing about a mapper you create yourself, so those records were not registered for reflection.  In the native image the parse threw, fell into a catch, and returned nothing.  The fix is `@RegisterForReflection` on each record.
+
+No JVM test can catch the second one, because on the JVM it works.  What caught it was comparing the native pod's answers with a JVM pod's answers, byte for byte.  After the fixes, 17 gRPC reads and 19 HTTP reads matched, apart from live counts and the key order inside one `Map.of`.
+
+*The native image also reports less.*  It exports no heap pool, GC pause or buffer metrics.  GC is visible only in its `-XX:+PrintGC` log lines.
+
+== What I took from it
+
+* *Measure where the time goes before you choose a runtime for speed.*  The biggest cost in my boot was a config default, and it was the same on both builds.
+* *Read your own startup log.*  The ten second wait was written there in plain words on every boot.
+* *Count the whole deploy, pull included.*  A fast start that comes with a large pull can come out about even.
+* *The memory saving is real.*  Under half the working set is the strongest case for native here.  If I were paying for memory by the pod, that would decide it.
+* *If you ship native, compare it with the JVM build.*  A byte comparison of real responses found a bug that the test suite could not.
+
+Production still runs the JVM build.  The native build runs every week so that the option stays open, and keeping that weekly check honest turned out to be its own problem, which is the next post.
+
+== Links
+
+* link:https://github.com/VillageCompute/dissipate-server/pull/2536[#2536], the two native fixes and the test deploy
