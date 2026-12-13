@@ -1,0 +1,107 @@
+= A skipped build is not a passing build
+:revdate: 2027-02-16
+:description: A weekly check was skipped for a month after the repository moved to a new owner.  GitHub shows a skipped run in grey, the alert lived inside the skipped job, and nothing said a word.
+:page-tags: ci, github-actions, quarkus, graalvm
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  Written from the worklog finding of 2026-11-23.  It ends with "no full native image has been produced yet", which was true on that day.  Update the ending with what happened once the build servers arrived.
+====
+
+[.lead]
+A check that can be skipped without anyone hearing about it is not a check.  "Did not run" has to be as loud as "failed".
+
+link:https://grilledcheese.app/[Grilled Cheese] runs the JVM build of its link:https://quarkus.io/[Quarkus] server in production.  It could also run as a GraalVM native image, and I want to keep that option.  A native build is too slow to run on every commit, so a workflow builds the native image every Monday and throws it away.  If the build fails, the workflow opens an issue titled "native: the native image no longer builds", and comments on it each week until the build passes again.
+
+That design worked.  From September 14 to October 13, 2026 the build failed every week and the issue said so every week.  A fix went in, a manual run passed on October 13, and the issue closed.
+
+That was the last time the native image is known to have built.
+
+== What happened
+
+Some time in the next two weeks I moved the repository from my own GitHub account to my company's organization.  The job had a guard on it, so that a fork could not run a heavy build on my hardware:
+
+[source,yaml]
+----
+if: github.repository == 'teacurran/dissipate-server'
+----
+
+After the move the repository had a new name, so the guard never matched again.  Every scheduled run after that was skipped.
+
+A skipped run is not a failure.  GitHub shows it in grey.  It sends no notification and turns no badge red.  The step that opened the alert issue was inside the skipped job, so it never ran either.
+
+image::blog/a-skipped-build-is-not-a-passing-build/native-build-runs.svg["Timeline of weekly native build runs from August to November 2026.  Green dots for three passing runs from August 24 to September 7.  Red crosses each week from September 14 to October 13.  A green dot on October 13 for a manual run.  Hollow circles for October 19 and November 2, when no run is recorded.  Yellow squares for skipped runs on October 26, November 9 and November 16."]
+
+On October 28 a change added an OpenAPI filter that broke the native build.  Nothing ran to notice.
+
+I found it on November 23, by accident.  I was planning work for two new build servers and read the workflow's history.  The last several runs were all "skipped".
+
+== What the skipped runs were hiding
+
+I ran the native build by hand.  It failed with:
+
+[source,text]
+----
+Discovered unresolved invoke dynamic during parsing:
+  io.smallrye.openapi.runtime.scanner.dataobject.KotlinMetadataScanner.applyMetadata(...)
+Caused by: NoClassDefFoundError: kotlinx/metadata/KmClass
+----
+
+The October change had registered an OpenAPI filter with `mp.openapi.filter`, which Quarkus runs at startup.  The filter called the full annotation scanner in smallrye-openapi.  That scanner includes a Kotlin metadata scanner, and its dependency is not on my classpath.  On the JVM this does no harm, because that code never runs.  But Quarkus adds `--link-at-build-time` to every native build, so a class that cannot be resolved anywhere in reachable code fails the build.
+
+The fix was to run the filter at build time instead:
+
+[source,java]
+----
+@OpenApiFilter(stages = OpenApiFilter.RunStage.BUILD)
+public class RestOpenApiFilter implements OASFilter {
+----
+
+The filter only merges a static file into the document, so the generated OpenAPI documents came out byte for byte the same.  A test pins the stage so it cannot drift back to startup.
+
+There was a second finding under the first.  The application had grown while nobody was building it.  The native build now reached about 80,000 types, up from about 59,500 at the last full measurement.  The build ran out of memory inside a 14 GB limit.  My estimate is that a full build now needs about 32 GB, which is more than the production nodes can spare.
+
+A month of skipped runs hid a broken build and a build that no longer fit on its machine.
+
+== The fix to the check
+
+The broken build was the smaller problem.  The larger one was that the check could go quiet.  Three changes fixed that.
+
+*The guard uses the repository's id, not its name.*
+
+[source,yaml]
+----
+if: github.repository_id == '492321071'
+----
+
+Names change when a repository moves or is renamed.  The numeric id does not, and a fork always has a different one.
+
+*The alert is its own job.*
+
+[source,yaml]
+----
+alert:
+  needs: build
+  # always(): a failed, cancelled, timed-out or skipped build must still reach the alert.
+  if: always()
+  # GitHub-hosted, so the alert does not depend on the runner the build could not get.
+  runs-on: ubuntu-latest
+----
+
+Any result but success now files or updates the issue and turns the run red.  That covers a failure, a skipped build, and a build that no runner picked up within GitHub's 24 hour queue limit.
+
+*The build asks for a runner that can hold it.*  The job needs a runner labelled `native`, which only the larger build servers carry.  If no such runner exists, the job waits, times out, and the alert job files the issue saying that no runner picked it up.  On the day I merged this, that was the expected result, and it was the right one.  An honest "this did not run" is better than grey.
+
+== What would have caught it on day one
+
+* *Alert on absence.*  For any scheduled check, the alert is "no success in N days", and it is evaluated outside the job.  Skipped, cancelled, never scheduled and never picked up all count as no success.  This would have fired the first week after the move.
+* *Never put a check's alert inside the job it checks.*  Use a separate job on a separate runner with `if: always()`.
+* *Guards use ids, not names.*  That goes for repository ids, organization ids and account ids.
+* *One panel that lists every scheduled workflow with the date of its last success.*  One rule on that panel covers them all at once.
+* *When a manual run closes an alert, check the next scheduled run.*  My issue closed on a manual pass, and I did not look at whether the following Monday built.
+
+I have seen the same shape in other places since.  A deploy that was switched off for a migration and never switched back on.  A cache flag left off.  None of them failed anything.  Anything you switch off should get a date to come back on, and something outside it should check.
+
+== Links
+
+* link:https://github.com/VillageCompute/dissipate-server/pull/2527[#2527], the build fix and the new workflow
