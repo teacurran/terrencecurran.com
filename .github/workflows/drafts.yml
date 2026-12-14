@@ -1,0 +1,129 @@
+name: Drafts
+
+# Publishes main plus every open post/* pull request to
+# drafts.terrencecurran.com, so unpublished posts can be read together on a
+# real URL.  That host sits behind Cloudflare Access and only lets the owner
+# in.  It is the hosted form of `make drafts`.
+#
+# It runs when a pull request from a post/* branch opens, changes or closes,
+# and when main changes.  Pull requests from forks never run it.
+#
+# Uses the same secrets as deploy.yml.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: drafts-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  APACHE_HOST: 10.50.0.30
+  SITE: drafts.terrencecurran.com
+
+jobs:
+  drafts:
+    name: Render and publish drafts
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'post/'))
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge every open post/* pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name drafts
+          git config user.email drafts@localhost
+          gh pr list --state open --limit 200 \
+               --json headRefName,isCrossRepository \
+               --jq '.[] | select(.isCrossRepository | not) | .headRefName' \
+            | grep '^post/' | sort > "$RUNNER_TEMP/branches" || true
+          while read -r branch; do
+            if git merge -q --no-edit "origin/$branch"; then
+              echo "merged $branch"
+            else
+              git merge --abort || true
+              echo "::warning::$branch does not merge cleanly with the others, left out"
+            fi
+          done < "$RUNNER_TEMP/branches"
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build
+        run: make build
+
+      - name: Keep search engines out
+        run: |
+          printf 'User-agent: *\nDisallow: /\n' > target/site/robots.txt
+
+      - name: Set up WireGuard
+        run: |
+          sudo apt-get update && sudo apt-get install -y wireguard-tools
+
+          WG_ADDRESS=$(echo -n "${{ secrets.WIREGUARD_ADDRESS }}" | tr -d '[:space:]')
+          WG_PRIVATE_KEY=$(echo -n "${{ secrets.WIREGUARD_PRIVATE_KEY }}" | tr -d '[:space:]')
+          WG_PEER_PUBLIC_KEY=$(echo -n "${{ secrets.WIREGUARD_PEER_PUBLIC_KEY }}" | tr -d '[:space:]')
+          WG_ENDPOINT=$(echo -n "${{ secrets.WIREGUARD_ENDPOINT }}" | tr -d '[:space:]')
+          WG_ALLOWED_IPS=$(echo -n "${{ secrets.WIREGUARD_ALLOWED_IPS }}" | tr -d '[:space:]')
+
+          sudo mkdir -p /etc/wireguard
+          sudo tee /etc/wireguard/wg0.conf > /dev/null <<EOF
+          [Interface]
+          Address = ${WG_ADDRESS}
+          PrivateKey = ${WG_PRIVATE_KEY}
+
+          [Peer]
+          PublicKey = ${WG_PEER_PUBLIC_KEY}
+          Endpoint = ${WG_ENDPOINT}
+          AllowedIPs = ${WG_ALLOWED_IPS}
+          PersistentKeepalive = 25
+          EOF
+
+          sudo chmod 600 /etc/wireguard/wg0.conf
+          sudo wg-quick up wg0
+          ping -c 3 "${APACHE_HOST}"
+
+      - name: Set up SSH
+        run: |
+          umask 077
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}" > "$RUNNER_TEMP/deploy_key"
+          chmod 600 "$RUNNER_TEMP/deploy_key"
+          grep -q 'PRIVATE KEY' "$RUNNER_TEMP/deploy_key" || {
+            echo "::error::DEPLOY_SSH_PRIVATE_KEY is unset or is not a private key."
+            exit 1; }
+
+      - name: Publish
+        run: |
+          test -s target/site/index.html
+          SSH="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes"
+          SSH="$SSH -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          rsync -avz --delete -e "$SSH" \
+            target/site/ \
+            "deploy@${APACHE_HOST}:/var/www/sites/${SITE}/"
+
+      - name: Take the tunnel down
+        if: always()
+        run: sudo wg-quick down wg0 || true
+
+      - name: Shred the deploy key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key"

@@ -6,3 +6,4 @@ src/main/asciidoc/_generated/
 __pycache__/
 .terraform
 *.tfstate
+.drafts-preview/
