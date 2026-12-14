@@ -1,0 +1,75 @@
+= Ranked search, from 8 seconds to 134 ms
+:revdate: 2027-03-16
+:description: A ranked full-text search in Postgres sorted every match to return the top page, so its cost grew with the data.  Reading the newest partitions first made common terms up to 60 times faster, and changed which results come first.
+:page-tags: postgres, search, performance
+
+[NOTE]
+====
+*Draft note, remove before publishing.*  Written from the worklog finding of 2026-11-23.  The trade-off at the end was still an open decision then.  Say what you decided before this goes out.
+====
+
+[.lead]
+A query whose cost grows with the data, and not with the page it returns, is fast on launch day and slow later.  This one took about a month to become slow enough to fail.
+
+link:https://grilledcheese.app/[Grilled Cheese] indexes public posts from the Bluesky network as well as its own.  In November 2026 that table held 64 daily partitions of about 3 million rows each.  Search over it runs in Postgres, with full-text indexes.
+
+== What happened
+
+From the middle of October, error tracking began to collect `canceling statement due to statement timeout` errors.  A month later, a good share of them were the server answering search requests with an internal error.
+
+The failing statement was the ranked search over the whole corpus.  For common words it ran past its 16 second limit.
+
+== The cause
+
+Ranked search orders by a relevance score: `ts_rank`, plus tiers for language and for phrase matches.  No index can produce that order.  So the statement did the only thing it could.  It fetched every match from the full-text index, sorted all of them, and returned the top 2,000.
+
+Its cost was the number of matches for the term across the whole corpus.  That number grows every day.
+
+There was already a faster statement in front of it, which searched only the last 48 hours.  Most requests were answered there.  The whole-corpus statement ran only when the recent window could not fill the page.  That is exactly the case of a word with few recent posts and a great many old ones.
+
+The word that showed it best was `halloween`.  In the middle of November it had 557,000 matches, and 130,000 of them were from October 31.
+
+== The fix
+
+The fix ranks the corpus in bands, newest first.  The first band is the recent window.  Then it reaches back to 4 days, 8, 16 and 32, and then the rest.  Each band is a range on the partition key, so Postgres prunes the other partitions at plan time.  The next band runs only if the ones before it have not filled the request.
+
+image::blog/ranked-search-from-8-seconds-to-134-ms/ranked-search-bands.svg["Dot plot on a log scale of ranked search statement time for six terms, before and after banding.  halloween drops from 8.0 seconds warm and 14.7 seconds cold to 134 ms.  geckos drops from 4.5 seconds to 550 ms.  Rare terms stay about the same.  A red line marks the 16 second limit."]
+
+These are `EXPLAIN (ANALYZE, BUFFERS)` timings on production data, in read-only transactions.
+
+[cols="2,3,2,1,1",options="header"]
+|===
+| Term | Shape | Whole corpus | Bands | Bands run
+
+| `halloween` | 557k matches, 130k on one day | 8.0 s warm, 14.7 s cold | 134 ms | 1
+| `geckos` | about 300 recent, about 5,000 a day in October | 4.5 s | 0.55 s | 4
+| `halloween`, video only | | 3.9 s | 1.4 s | 4
+| `caturday` | a spike every week | 0.60 s | 93 ms | 1
+| `gonzaga` | about 1,900 matches | 0.26 s | 0.25 s | all 6
+| `zyzzyva` | 19 matches | 0.17 s | 0.20 s | all 6
+|===
+
+Common terms got 3 to 60 times faster.  Rare terms cost about the same, because they have to walk every band to find enough matches.  That is the right shape.  A rare term was never the problem.
+
+Planning time fell too, from about 75 ms for the whole corpus to between 5 and 35 ms a band.
+
+== The cost
+
+This fix is not free, and I do not want to tell it as if it were.
+
+Inside a band, the order is the same as before.  Across bands, newer wins.  For a common word, a weaker match from this week now ranks ahead of a stronger match from last month, because the older bands are never read once a newer band fills the page.
+
+So "ranked" now means "the best among recent posts", not "the best of everything".  For a social network that may be the better meaning.  But it is a change in what the product does, and it came in through a performance fix.  I opened it as its own issue, with three options: accept it, read one more band before ranking, or give ranked search a larger budget for each band.
+
+== What would have caught it on day one
+
+* *Say each query's cost shape in review.*  "This sorts every match" is a sentence a reviewer can catch.  For any query on a table that grows without limit, put an `EXPLAIN` in the pull request and note what the cost scales with.
+* *A latency histogram for each query, with a budget.*  The server published only a count, a sum and a maximum for requests.  So a slow query showed up only when it hit the timeout.  A p99 for each call, with an alert at half the timeout, shows the trend weeks before the errors.
+* *A statement timeout on every read, from the start.*  This project had one.  It is the reason the failure was a clean error and not a pile of stuck connections.
+* *Test against data the size of production.*  Run the query against a copy of the largest partitions, or a made-up corpus sized for a year of growth, before a release.
+* *Group errors by cause, not by message.*  The error tracker put this timeout in one group with an unrelated one from the worker.  That is most of why it took a month to get from the first error to the diagnosis.
+
+== Links
+
+* link:https://github.com/VillageCompute/dissipate-server/pull/2464[#2464], ranking the corpus in recency bands
+* link:https://github.com/VillageCompute/dissipate-server/issues/2530[#2530], the open question about result order
