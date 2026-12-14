@@ -72,7 +72,8 @@ jobs:
         run: make build
 
       - name: Keep search engines out
-        run: printf 'User-agent: *\nDisallow: /\n' > target/site/robots.txt
+        run: |
+          printf 'User-agent: *\nDisallow: /\n' > target/site/robots.txt
 
       - name: Set up WireGuard
         run: |
