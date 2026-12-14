@@ -72,6 +72,8 @@ make drafts
 
 That merges every local `post/*` branch into a throwaway checkout in `.drafts-preview/`, builds it, and serves it at http://localhost:8001.  The branches are not changed and nothing is pushed.
 
+Once a `post/*` branch has an open pull request, the same merged build is published to https://drafts.terrencecurran.com/ by `.github/workflows/drafts.yml`.  That host is behind Cloudflare Access and only lets the owner in.  It is rebuilt when such a pull request opens, changes or closes, and when `main` changes.
+
 Images for posts go in `src/main/asciidoc/images/` and are written `image::blog/why-quarkus/chart.svg[What the chart shows]`.  Code blocks are highlighted at build time, with no script on the page:
 
 [source,asciidoc]
